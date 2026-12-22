@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>MNZI</title>
+<meta name="theme-color" content="#1f4d3a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="MNZI">
+<style>
+  html,body{margin:0;height:100%;background:#f4f3ee;font-family:Tahoma,Arial,sans-serif;overflow:hidden}
+  #app{position:fixed;inset:0;width:100%;height:100%;border:0;padding-top:env(safe-area-inset-top);box-sizing:border-box;background:#f4f3ee}
+  #splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:#fff;z-index:5;transition:opacity .3s}
+  #splash img{width:150px}
+  #splash .t{color:#1f4d3a;font-weight:bold;font-size:18px}
+  #splash .s{color:#666;font-size:13px}
+  .spin{width:34px;height:34px;border:4px solid #d9e4de;border-top-color:#1f4d3a;border-radius:50%;animation:r 1s linear infinite}
+  @keyframes r{to{transform:rotate(360deg)}}
+  #off{display:none;position:fixed;inset:0;background:#fff;z-index:6;align-items:center;justify-content:center;flex-direction:column;gap:12px;text-align:center;padding:20px}
+  .btn{background:#1f4d3a;color:#fff;border:0;border-radius:10px;padding:10px 22px;font-size:15px;font-family:inherit;cursor:pointer}
+  #help{display:none;position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));left:10px;right:10px;z-index:7;background:#fffbd6;border:1px solid #e0b800;border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.7;box-shadow:0 2px 10px #0002}
+  #help b{color:#1f4d3a}
+  #help .x{float:left;border:0;background:none;font-size:20px;line-height:1;cursor:pointer;padding:0 4px}
+</style>
+</head>
+<body>
+<div id="splash"><img src="icon-512.png" alt=""><div class="t" dir="ltr" style="letter-spacing:2px">MNZI</div><div class="spin"></div><div class="s">جاري التحميل…</div></div>
+<div id="off"><div style="font-size:42px">📶</div><b>مفيش اتصال بالإنترنت</b><div style="color:#666">النظام محتاج نت عشان يشتغل. اتأكد من النت وجرّب تاني.</div><button class="btn" onclick="location.reload()">جرّب تاني</button></div>
+<div id="help"></div>
+<iframe id="app" title="MNZI — شبكة الإدارة المتكاملة للمناطق والمواقع" allow="geolocation *; camera *; microphone *; clipboard-read *; clipboard-write *; fullscreen *; web-share *"></iframe>
+<script>
+/* رابط النظام (رابط النشر بتاع Apps Script اللي آخره /exec) — ده السطر الوحيد اللي بيتغيّر لكل شركة */
+var APP_URL = 'https://script.google.com/macros/s/AKfycbz7RtKu25RnWSapIg1vbpzn9Wg9lJBlkOlSQT4XP7P30Zid6_vfJUZyz-JrA_Un8UiR/exec';
+var APP_NAME = 'MNZI';   // الاسم في رسالة التثبيت والإشعارات
+
+(function () {
+  var f = document.getElementById('app'), sp = document.getElementById('splash'), off = document.getElementById('off'), h = document.getElementById('help');
+  function hide() { sp.style.opacity = 0; setTimeout(function () { sp.style.display = 'none'; }, 300); }
+  if (!navigator.onLine) { off.style.display = 'flex'; sp.style.display = 'none'; }
+  else { f.addEventListener('load', function () { setTimeout(hide, 600); }); setTimeout(hide, 12000); f.src = APP_URL; }
+  window.addEventListener('online', function () { if (off.style.display === 'flex') location.reload(); });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+
+  /* 📲 شرح التثبيت — بيظهر مرة لحد ما يتقفل، ومش بيظهر لو التطبيق متثبّت ومفتوح من الأيقونة */
+  var ua = navigator.userAgent, standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  var ios = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && 'ontouchend' in document), android = /android/i.test(ua), mobile = ios || android || /mobile/i.test(ua);
+  var mac = /macintosh/i.test(ua) && !ios, safari = /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(ua), deferred = null;
+  function showHelp(html) {
+    try { if (localStorage.getItem('mnziHelpX')) return; } catch (e) {}
+    h.innerHTML = '<button class="x" id="hx" aria-label="قفل">×</button>' + html; h.style.display = 'block';
+    document.getElementById('hx').onclick = function () { h.style.display = 'none'; try { localStorage.setItem('mnziHelpX', '1'); } catch (e) {} };
+  }
+  window.addEventListener('beforeinstallprompt', function (e) {   // أندرويد Chrome والكمبيوتر: زرار تثبيت حقيقي
+    e.preventDefault(); deferred = e;
+    showHelp('📲 <b>ثبّت تطبيق ' + APP_NAME + '</b> عشان يفتح من أيقونة ' + (mobile ? 'على الشاشة' : 'على سطح المكتب') + ' زي أي تطبيق.<div style="margin-top:8px"><button class="btn" id="inst">تثبيت التطبيق</button></div>');
+    document.getElementById('inst').onclick = function () { deferred.prompt(); deferred.userChoice.then(function () { h.style.display = 'none'; deferred = null; }); };
+  });
+  window.addEventListener('appinstalled', function () { h.style.display = 'none'; });
+  if (!standalone) setTimeout(function () {
+    if (deferred) return;
+    if (ios) showHelp('📲 <b>عشان تثبّت التطبيق على الآيفون:</b> افتح الرابط ده من <b>Safari</b> ← زرار المشاركة <b>⬆️</b> ← <b>«إضافة إلى الشاشة الرئيسية»</b> ← <b>إضافة</b>.');
+    else if (android) showHelp('📲 <b>عشان تثبّت التطبيق:</b> افتح الرابط ده من <b>Google Chrome</b> (لو فتح من واتساب: ⋮ ← «فتح في Chrome») ← ⋮ ← <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>.');
+    else if (mac && safari) showHelp('💻 <b>عشان تثبّت التطبيق على الماك:</b> من قايمة <b>File</b> فوق ← <b>Add to Dock</b>.');
+    else showHelp('💻 <b>عشان تثبّت التطبيق على الكمبيوتر:</b> افتح الصفحة من <b>Chrome</b> أو <b>Edge</b> ← أيقونة التثبيت <b>⊕</b> في آخر شريط العنوان.');
+  }, ios ? 2500 : 5000);
+
+  /* 🔗 كلام النظام مع التطبيق: النظام جوه إطار، فالحاجات اللي المتصفح بيمنعها جوه الإطار التطبيق بيعملها:
+     hello ← يعرّف نفسه • title ← عنوان «MNZI | اسم الشركة» • share ← مشاركة PDF (واتساب) • dl ← تنزيل ملف • badge ← رقم على الأيقونة وإشعار • perm ← إذن الإشعارات
+     contacts ← يفتح أسماء الموبايل ويرجّع الرقم (أندرويد Chrome بس)
+     🛡️ بيقبل الرسايل من صفحات جوجل بس (script.google.com وملفات googleusercontent) — أي صفحة تانية بتتجاهل */
+  function okOrigin(o) { try { return /(^|\.)googleusercontent\.com$|(^|\.)google\.com$/.test(new URL(o).hostname) && /^https:/.test(o); } catch (e) { return false; } }
+  function safeName(n) { return String(n || 'file').replace(/[\\\/:*?"<>|]/g, '-').slice(0, 120); }
+  function toFile(m) { var b = atob(m.b64), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new File([u], safeName(m.name), { type: m.mime || 'application/octet-stream' }); }
+  function canShareFiles() { try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.pdf', { type: 'application/pdf' })] })); } catch (e) { return false; } }
+  function perm() { return window.Notification ? Notification.permission : 'unsupported'; }
+  function canContacts() { return !!(navigator.contacts && navigator.contacts.select); }
+  function info() { return { sana: 'shell', perm: perm(), share: canShareFiles(), contacts: canContacts() }; }
+  var baseTitle = APP_NAME;
+  window.addEventListener('message', function (e) {
+    var m = e.data || {}, src = e.source; if (!m.sana || !src || !okOrigin(e.origin)) return;
+    var reply = function (o) { try { src.postMessage(o, '*'); } catch (x) {} };
+    if (m.sana === 'hello') reply(info());
+    else if (m.sana === 'title') { if (typeof m.t === 'string') document.title = baseTitle = m.t.slice(0, 80); }   // «MNZI | اسم الشركة»
+    else if (m.sana === 'share') {
+      var fl; try { fl = toFile(m); } catch (x) { return reply({ sana: 'shared', ok: false, err: 'bad' }); }
+      if (!canShareFiles()) return reply({ sana: 'shared', ok: false, err: 'unsupported' });
+      navigator.share({ files: [fl], title: safeName(m.name), text: m.text || '' }).then(function () { reply({ sana: 'shared', ok: true }); })
+        .catch(function (x) { reply({ sana: 'shared', ok: false, err: (x && x.name) || 'error' }); });
+    } else if (m.sana === 'dl' && m.b64) {
+      try { var url = URL.createObjectURL(toFile(m)), a = document.createElement('a'); a.href = url; a.download = safeName(m.name);
+        document.body.appendChild(a); a.click(); setTimeout(function () { a.remove(); URL.revokeObjectURL(url); }, 3000); } catch (x) {}
+    } else if (m.sana === 'badge') {
+      try { if (navigator.setAppBadge) { if (m.n) navigator.setAppBadge(m.n); else navigator.clearAppBadge(); } } catch (x) {}
+      document.title = (m.n ? '(' + m.n + ') ' : '') + baseTitle;
+      if (m.notify && document.hidden && perm() === 'granted') {
+        var o = { body: String(m.body || ''), icon: 'icon-192.png', badge: 'icon-192.png', tag: 'mnzi', renotify: true, dir: 'rtl', lang: 'ar' }, t = String(m.title || APP_NAME);
+        if (navigator.serviceWorker && navigator.serviceWorker.ready) navigator.serviceWorker.ready.then(function (r) { r.showNotification(t, o); }).catch(function () { try { new Notification(t, o); } catch (x) {} });
+        else { try { new Notification(t, o); } catch (x) {} }
+      }
+    } else if (m.sana === 'perm') {
+      if (window.Notification && Notification.requestPermission) Notification.requestPermission().then(function () { reply(info()); });
+    } else if (m.sana === 'contacts') {
+      if (!canContacts()) return reply({ sana: 'picked', id: m.id, ok: false, err: 'unsupported' });
+      navigator.contacts.select(['name', 'tel'], { multiple: false }).then(function (L) {
+        var c = (L && L[0]) || {}; reply({ sana: 'picked', id: m.id, ok: !!(c.tel && c.tel.length), name: (c.name || [])[0] || '', tels: c.tel || [] });
+      }).catch(function (x) { reply({ sana: 'picked', id: m.id, ok: false, err: (x && x.name) || 'error' }); });
+    }
+  });
+})();
+</script>
+</body>
+</html>
