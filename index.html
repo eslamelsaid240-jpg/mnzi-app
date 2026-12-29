@@ -35,6 +35,7 @@
   #ov .lnk{display:block;width:100%;margin-top:6px;background:none;border:0;color:#666;font-size:14px;font-family:inherit;padding:8px;cursor:pointer}
   #ov .ok{color:#1f7a3a;font-weight:bold}
   #ov .bad{color:#b3261e}
+  #fab{display:none;position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:7;background:#1f4d3a;color:#fff;border:0;border-radius:22px;padding:9px 14px;font-size:13.5px;font-family:inherit;box-shadow:0 2px 10px #0003;cursor:pointer}
 </style>
 </head>
 <body>
@@ -43,8 +44,13 @@
 <div id="ov"><div class="card" id="ovc"></div></div>
 <iframe id="app" title="MNZI — شبكة الإدارة المتكاملة للمناطق والمواقع" allow="geolocation *; camera *; microphone *; clipboard-read *; clipboard-write *; fullscreen *; web-share *"></iframe>
 <script>
-/* رابط النظام (رابط النشر بتاع Apps Script اللي آخره /exec) — ده السطر الوحيد اللي بيتغيّر لكل شركة */
-var APP_URL = 'https://script.google.com/macros/s/AKfycbz7RtKu25RnWSapIg1vbpzn9Wg9lJBlkOlSQT4XP7P30Zid6_vfJUZyz-JrA_Un8UiR/exec';
+/* رابط النظام لكل شركة (رابط النشر بتاع Apps Script اللي آخره /exec) — نفس الملفات بتترفع على ريبو كل شركة،
+   والصفحة بتختار الرابط من اسم الريبو في العنوان (github.io/<الريبو>/). أي ريبو مش في القايمة بيفتح نسخة MNZI. */
+var APPS = {
+  'mnzi-app': 'https://script.google.com/macros/s/AKfycbz7RtKu25RnWSapIg1vbpzn9Wg9lJBlkOlSQT4XP7P30Zid6_vfJUZyz-JrA_Un8UiR/exec',   // نسخة MNZI
+  'sana': 'https://script.google.com/macros/s/AKfycbyH8fRdKsVqrIt8432-L1L6aup24bi2QsuhfMCLcHv0c61WA7fheNVxnj3w3AbXijpB/exec'        // سنا الأندلس (الموقع الأساسي)
+};
+var APP_URL = APPS[(location.pathname.split('/')[1] || '').toLowerCase()] || APPS['mnzi-app'];
 var APP_NAME = 'MNZI';   // الاسم في رسالة التثبيت والإشعارات
 
 (function () {
@@ -66,13 +72,14 @@ var APP_NAME = 'MNZI';   // الاسم في رسالة التثبيت والإش
   function closeOv() { ov.style.display = 'none'; }
   function $id(id) { return document.getElementById(id); }
   var HEAD = '<img src="icon-192.png" alt=""><h3>ثبّت تطبيق ' + APP_NAME + '</h3><div>يُفتح من أيقونة على الشاشة مثل أي تطبيق، وتصلك عليه الإشعارات.</div>';
-  function later() { ls('mnziInstLater', String(Date.now())); closeOv(); }
-  function snoozed() { var t = +(ls('mnziInstLater') || 0); return Date.now() - t < 3 * 864e5; }   // «مش دلوقتي» = ترجع تظهر بعد 3 أيام
+  function later() { ls('mnziInstLater', String(Date.now())); closeInst(); }
+  function snoozed() { var t = +(ls('mnziInstLater') || 0); return Date.now() - t < 864e5; }   // «ليس الآن» بس = ترجع تظهر بعد يوم • «حسنًا» بتقفلها للزيارة دي بس
+  function closeInst() { closeOv(); if (!standalone && instShown !== 'done') fab.style.display = 'block'; }
   function installBtn() {
     instShown = 'btn';
     show(HEAD + '<button class="btn" id="inst">📲 تثبيت التطبيق</button><button class="lnk" id="lt">ليس الآن</button>');
     $id('lt').onclick = later;
-    $id('inst').onclick = function () { var d = deferred; if (!d) return; d.prompt(); d.userChoice.then(function (c) { deferred = null; if (c && c.outcome === 'accepted') installed(); else closeOv(); }); };
+    $id('inst').onclick = function () { var d = deferred; if (!d) return; d.prompt(); d.userChoice.then(function (c) { deferred = null; if (c && c.outcome === 'accepted') installed(); else closeInst(); }); };
   }
   function installSteps() {
     instShown = 'steps'; var st;
@@ -81,19 +88,23 @@ var APP_NAME = 'MNZI';   // الاسم في رسالة التثبيت والإش
     else if (android) st = '1. إذا كان الرابط مفتوحًا من واتساب: اضغط ⋮ في الأعلى ← <b>«فتح في Chrome»</b>.<br>2. في Chrome اضغط ⋮ في الأعلى.<br>3. اختر <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>.';
     else st = 'افتح الصفحة من <b>Chrome</b> أو <b>Edge</b>، واضغط أيقونة التثبيت <b>⊕</b> في آخر شريط العنوان.';
     show(HEAD + '<div class="steps">' + st + '</div><button class="btn" id="ok1">حسنًا</button>');
-    $id('ok1').onclick = later;
+    $id('ok1').onclick = closeInst;
   }
   function installed() {
-    instShown = 'done';
+    instShown = 'done'; fab.style.display = 'none';
     show('<div class="ic">✅</div><h3>تم تثبيت التطبيق</h3><div>افتح <b>' + APP_NAME + '</b> من الأيقونة على الشاشة.<br>في أول مرة سيطلب منك السماح بالموقع والكاميرا والإشعارات.</div><button class="btn" id="ok2">حسنًا</button>');
     $id('ok2').onclick = closeOv;
   }
   window.addEventListener('beforeinstallprompt', function (e) {   // أندرويد Chrome والكمبيوتر: زرار تثبيت حقيقي
     e.preventDefault(); deferred = e;
-    if (!standalone && !snoozed() && instShown !== 'done') installBtn();   // لو شرح الخطوات ظاهر يتبدل بالزرار
+    if (!standalone && instShown !== 'done' && (!snoozed() || ov.style.display === 'flex')) installBtn();   // لو شرح الخطوات ظاهر يتبدل بالزرار
   });
   window.addEventListener('appinstalled', function () { deferred = null; installed(); });
-  if (!standalone && !snoozed()) setTimeout(function () { if (!instShown) installSteps(); }, ios ? 1200 : 4000);
+  /* 📲 زرار صغير ثابت لما النافذة تتقفل: يرجّعها في أي وقت (حتى بعد «ليس الآن») */
+  var fab = document.createElement('button'); fab.id = 'fab'; fab.type = 'button'; fab.textContent = '📲 تثبيت التطبيق';
+  fab.onclick = function () { fab.style.display = 'none'; if (deferred) installBtn(); else installSteps(); };
+  document.body.appendChild(fab);
+  if (!standalone) setTimeout(function () { if (instShown) return; if (snoozed()) fab.style.display = 'block'; else installSteps(); }, ios ? 1200 : 3000);
 
   /* 🔐 الأذونات — مرة واحدة بعد التثبيت. اللي متسمح بيه قبل كده بيتخطى */
   var PERMS = [
