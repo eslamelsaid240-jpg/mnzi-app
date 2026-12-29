@@ -23,15 +23,24 @@
   @keyframes r{to{transform:rotate(360deg)}}
   #off{display:none;position:fixed;inset:0;background:#fff;z-index:6;align-items:center;justify-content:center;flex-direction:column;gap:12px;text-align:center;padding:20px}
   .btn{background:#1f4d3a;color:#fff;border:0;border-radius:10px;padding:10px 22px;font-size:15px;font-family:inherit;cursor:pointer}
-  #help{display:none;position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));left:10px;right:10px;z-index:7;background:#fffbd6;border:1px solid #e0b800;border-radius:12px;padding:10px 12px;font-size:13.5px;line-height:1.7;box-shadow:0 2px 10px #0002}
-  #help b{color:#1f4d3a}
-  #help .x{float:left;border:0;background:none;font-size:20px;line-height:1;cursor:pointer;padding:0 4px}
+  #ov{display:none;position:fixed;inset:0;z-index:8;background:rgba(15,35,27,.55);align-items:center;justify-content:center;padding:18px}
+  #ov .card{background:#fff;border-radius:18px;max-width:380px;width:100%;padding:22px 20px 18px;text-align:center;box-shadow:0 10px 40px #0004;line-height:1.75;font-size:14.5px}
+  #ov .card img{width:84px;border-radius:18px}
+  #ov h3{margin:8px 0 6px;color:#1f4d3a;font-size:19px}
+  #ov .steps{text-align:right;background:#f4f7f5;border-radius:12px;padding:10px 12px;margin:10px 0;font-size:14px}
+  #ov .ic{font-size:44px;line-height:1.2}
+  #ov .dots{margin:4px 0 8px;color:#bbb;letter-spacing:4px}
+  #ov .dots b{color:#1f4d3a}
+  #ov .btn{width:100%;margin-top:8px;padding:12px;font-size:16px}
+  #ov .lnk{display:block;width:100%;margin-top:6px;background:none;border:0;color:#666;font-size:14px;font-family:inherit;padding:8px;cursor:pointer}
+  #ov .ok{color:#1f7a3a;font-weight:bold}
+  #ov .bad{color:#b3261e}
 </style>
 </head>
 <body>
 <div id="splash"><img src="icon-512.png" alt=""><div class="t" dir="ltr" style="letter-spacing:2px">MNZI</div><div class="spin"></div><div class="s">جاري التحميل…</div></div>
 <div id="off"><div style="font-size:42px">📶</div><b>مفيش اتصال بالإنترنت</b><div style="color:#666">النظام محتاج نت عشان يشتغل. اتأكد من النت وجرّب تاني.</div><button class="btn" onclick="location.reload()">جرّب تاني</button></div>
-<div id="help"></div>
+<div id="ov"><div class="card" id="ovc"></div></div>
 <iframe id="app" title="MNZI — شبكة الإدارة المتكاملة للمناطق والمواقع" allow="geolocation *; camera *; microphone *; clipboard-read *; clipboard-write *; fullscreen *; web-share *"></iframe>
 <script>
 /* رابط النظام (رابط النشر بتاع Apps Script اللي آخره /exec) — ده السطر الوحيد اللي بيتغيّر لكل شركة */
@@ -39,35 +48,104 @@ var APP_URL = 'https://script.google.com/macros/s/AKfycbz7RtKu25RnWSapIg1vbpzn9W
 var APP_NAME = 'MNZI';   // الاسم في رسالة التثبيت والإشعارات
 
 (function () {
-  var f = document.getElementById('app'), sp = document.getElementById('splash'), off = document.getElementById('off'), h = document.getElementById('help');
+  var f = document.getElementById('app'), sp = document.getElementById('splash'), off = document.getElementById('off');
   function hide() { sp.style.opacity = 0; setTimeout(function () { sp.style.display = 'none'; }, 300); }
   if (!navigator.onLine) { off.style.display = 'flex'; sp.style.display = 'none'; }
   else { f.addEventListener('load', function () { setTimeout(hide, 600); }); setTimeout(hide, 12000); f.src = APP_URL; }
   window.addEventListener('online', function () { if (off.style.display === 'flex') location.reload(); });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 
-  /* 📲 شرح التثبيت — بيظهر مرة لحد ما يتقفل، ومش بيظهر لو التطبيق متثبّت ومفتوح من الأيقونة */
+  /* 📲 أول ما الرابط يتفتح (ومش متثبّت): رسالة تثبيت في نص الشاشة.
+     ✅ بعد التثبيت، أول مرة يفتح من الأيقونة: الأذونات واحدة ورا التانية (الموقع ← الكاميرا والميكروفون ← الإشعارات) */
   var ua = navigator.userAgent, standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
-  var ios = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && 'ontouchend' in document), android = /android/i.test(ua), mobile = ios || android || /mobile/i.test(ua);
-  var mac = /macintosh/i.test(ua) && !ios, safari = /^((?!chrome|android|crios|fxios|edg).)*safari/i.test(ua), deferred = null;
-  function showHelp(html) {
-    try { if (localStorage.getItem('mnziHelpX')) return; } catch (e) {}
-    h.innerHTML = '<button class="x" id="hx" aria-label="قفل">×</button>' + html; h.style.display = 'block';
-    document.getElementById('hx').onclick = function () { h.style.display = 'none'; try { localStorage.setItem('mnziHelpX', '1'); } catch (e) {} };
+  var ios = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && 'ontouchend' in document), android = /android/i.test(ua);
+  var iosSafari = ios && !/crios|fxios|edgios|opios|fban|fbav|instagram|line\//i.test(ua) && /safari/i.test(ua);
+  var ov = document.getElementById('ov'), ovc = document.getElementById('ovc'), deferred = null, instShown = '';
+  function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+  function show(html) { ovc.innerHTML = html; ov.style.display = 'flex'; }
+  function closeOv() { ov.style.display = 'none'; }
+  function $id(id) { return document.getElementById(id); }
+  var HEAD = '<img src="icon-192.png" alt=""><h3>ثبّت تطبيق ' + APP_NAME + '</h3><div>يفتح من أيقونة على الشاشة زي أي تطبيق، وتوصلك عليه الإشعارات.</div>';
+  function later() { ls('mnziInstLater', String(Date.now())); closeOv(); }
+  function snoozed() { var t = +(ls('mnziInstLater') || 0); return Date.now() - t < 3 * 864e5; }   // «مش دلوقتي» = ترجع تظهر بعد 3 أيام
+  function installBtn() {
+    instShown = 'btn';
+    show(HEAD + '<button class="btn" id="inst">📲 تثبيت التطبيق</button><button class="lnk" id="lt">مش دلوقتي</button>');
+    $id('lt').onclick = later;
+    $id('inst').onclick = function () { var d = deferred; if (!d) return; d.prompt(); d.userChoice.then(function (c) { deferred = null; if (c && c.outcome === 'accepted') installed(); else closeOv(); }); };
+  }
+  function installSteps() {
+    instShown = 'steps'; var st;
+    if (ios) st = (iosSafari ? '' : '0. افتح الرابط ده في <b>Safari</b> (لو فاتح من واتساب أو Chrome: انسخ الرابط وافتحه في Safari).<br>')
+      + '1. دوس زرار المشاركة <b>⬆️</b> (تحت في Safari).<br>2. اختار <b>«إضافة إلى الشاشة الرئيسية»</b>.<br>3. دوس <b>«إضافة»</b>، وافتح التطبيق من الأيقونة.';
+    else if (android) st = '1. لو الرابط فاتح من واتساب: دوس ⋮ فوق ← <b>«فتح في Chrome»</b>.<br>2. في Chrome دوس ⋮ فوق.<br>3. اختار <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>.';
+    else st = 'افتح الصفحة من <b>Chrome</b> أو <b>Edge</b>، ودوس أيقونة التثبيت <b>⊕</b> في آخر شريط العنوان.';
+    show(HEAD + '<div class="steps">' + st + '</div><button class="btn" id="ok1">تمام</button>');
+    $id('ok1').onclick = later;
+  }
+  function installed() {
+    instShown = 'done';
+    show('<div class="ic">✅</div><h3>اتثبّت التطبيق</h3><div>افتح <b>' + APP_NAME + '</b> من الأيقونة على الشاشة.<br>أول مرة هيطلب منك تسمح بالموقع والكاميرا والإشعارات.</div><button class="btn" id="ok2">تمام</button>');
+    $id('ok2').onclick = closeOv;
   }
   window.addEventListener('beforeinstallprompt', function (e) {   // أندرويد Chrome والكمبيوتر: زرار تثبيت حقيقي
     e.preventDefault(); deferred = e;
-    showHelp('📲 <b>ثبّت تطبيق ' + APP_NAME + '</b> عشان يفتح من أيقونة ' + (mobile ? 'على الشاشة' : 'على سطح المكتب') + ' زي أي تطبيق.<div style="margin-top:8px"><button class="btn" id="inst">تثبيت التطبيق</button></div>');
-    document.getElementById('inst').onclick = function () { deferred.prompt(); deferred.userChoice.then(function () { h.style.display = 'none'; deferred = null; }); };
+    if (!standalone && !snoozed() && instShown !== 'done') installBtn();   // لو شرح الخطوات ظاهر يتبدل بالزرار
   });
-  window.addEventListener('appinstalled', function () { h.style.display = 'none'; });
-  if (!standalone) setTimeout(function () {
-    if (deferred) return;
-    if (ios) showHelp('📲 <b>عشان تثبّت التطبيق على الآيفون:</b> افتح الرابط ده من <b>Safari</b> ← زرار المشاركة <b>⬆️</b> ← <b>«إضافة إلى الشاشة الرئيسية»</b> ← <b>إضافة</b>.');
-    else if (android) showHelp('📲 <b>عشان تثبّت التطبيق:</b> افتح الرابط ده من <b>Google Chrome</b> (لو فتح من واتساب: ⋮ ← «فتح في Chrome») ← ⋮ ← <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>.');
-    else if (mac && safari) showHelp('💻 <b>عشان تثبّت التطبيق على الماك:</b> من قايمة <b>File</b> فوق ← <b>Add to Dock</b>.');
-    else showHelp('💻 <b>عشان تثبّت التطبيق على الكمبيوتر:</b> افتح الصفحة من <b>Chrome</b> أو <b>Edge</b> ← أيقونة التثبيت <b>⊕</b> في آخر شريط العنوان.');
-  }, ios ? 2500 : 5000);
+  window.addEventListener('appinstalled', function () { deferred = null; installed(); });
+  if (!standalone && !snoozed()) setTimeout(function () { if (!instShown) installSteps(); }, ios ? 1200 : 4000);
+
+  /* 🔐 الأذونات — مرة واحدة بعد التثبيت. اللي متسمح بيه قبل كده بيتخطى */
+  var PERMS = [
+    { ic: '📍', t: 'الموقع', d: 'عشان الحضور والانصراف وصور الموقع تتسجل بمكانك.', q: ['geolocation'], ok: !!navigator.geolocation,
+      ask: function () { return new Promise(function (res) { navigator.geolocation.getCurrentPosition(function () { res('granted'); }, function (e) { res(e && e.code === 1 ? 'denied' : 'granted'); }, { timeout: 20000, maximumAge: 600000 }); }); } },
+    { ic: '📷', t: 'الكاميرا والميكروفون', d: 'عشان صور الحضور والفواتير والمعدات، والرسايل الصوتية في الدردشة.', q: ['camera', 'microphone'], ok: !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia),
+      ask: function () {
+        function stop(s) { try { s.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} return 'granted'; }
+        return navigator.mediaDevices.getUserMedia({ video: true, audio: true }).then(stop).catch(function (e) {
+          if (e && e.name === 'NotAllowedError') return 'denied';
+          return navigator.mediaDevices.getUserMedia({ video: true }).then(stop).catch(function (x) { return x && x.name === 'NotAllowedError' ? 'denied' : 'granted'; });   // موبايل من غير مايك
+        });
+      } },
+    { ic: '🔔', t: 'الإشعارات', d: 'عشان يوصلك تنبيه بالطلبات والاعتمادات والرسايل الجديدة.', q: ['notifications'], ok: !!(window.Notification && Notification.requestPermission),
+      ask: function () { return Promise.resolve(Notification.requestPermission()).then(function (p) { if (sysWin) try { sysWin.postMessage(info(), '*'); } catch (e) {} return p === 'granted' ? 'granted' : 'denied'; }); } }
+  ].filter(function (p) { return p.ok; });
+  function pstate(p) {   // granted / denied / prompt — اللي المتصفح مش بيقول عليه بيتعامل كـ prompt
+    if (p.q[0] === 'notifications' && window.Notification) return Promise.resolve(Notification.permission === 'default' ? 'prompt' : Notification.permission);
+    if (!navigator.permissions || !navigator.permissions.query) return Promise.resolve('prompt');
+    return Promise.all(p.q.map(function (n) { return navigator.permissions.query({ name: n }).then(function (r) { return r.state; }).catch(function () { return 'prompt'; }); }))
+      .then(function (L) { return L.indexOf('denied') >= 0 ? 'denied' : L.every(function (x) { return x === 'granted'; }) ? 'granted' : 'prompt'; });
+  }
+  function runPerms() {
+    var i = 0, res = [];
+    function next() {
+      if (i >= PERMS.length) return finish();
+      var p = PERMS[i], n = i + 1, dots = PERMS.map(function (_, j) { return j === i ? '<b>●</b>' : '●'; }).join(' ');
+      pstate(p).then(function (st) {
+        if (st === 'granted') { res.push([p, 'granted']); i++; return next(); }
+        var den = st === 'denied';
+        show('<div class="dots">' + dots + '</div><div class="ic">' + p.ic + '</div><h3>اسمح ب' + p.t + '</h3><div>' + p.d + '</div>'
+          + (den ? '<div class="bad" style="margin-top:8px">اترفض قبل كده — تقدر تسمح بيه من إعدادات الموبايل.</div><button class="btn" id="pn">التالي (' + n + ' من ' + PERMS.length + ')</button>'
+                 : '<div style="color:#666;font-size:13px;margin-top:6px">هتظهر رسالة من الموبايل — اختار «سماح».</div><button class="btn" id="pa">اسمح</button><button class="lnk" id="pn">تخطّي</button>'));
+        if (!den) $id('pa').onclick = function () {
+          this.disabled = true; this.textContent = '…';
+          p.ask().catch(function () { return 'denied'; }).then(function (r) { res.push([p, r]); i++; next(); });
+        };
+        $id('pn').onclick = function () { res.push([p, den ? 'denied' : 'skip']); i++; next(); };
+      });
+    }
+    function finish() {
+      ls('mnziPermDone', '1');
+      var miss = res.filter(function (x) { return x[1] !== 'granted'; });
+      show('<div class="ic">' + (miss.length ? '👍' : '✅') + '</div><h3>التطبيق جاهز</h3>'
+        + res.map(function (x) { return '<div>' + x[0].ic + ' ' + x[0].t + ': ' + (x[1] === 'granted' ? '<span class="ok">مسموح</span>' : '<span class="bad">مش مسموح</span>') + '</div>'; }).join('')
+        + (miss.length ? '<div style="color:#666;font-size:13px;margin-top:8px">لو حبيت تسمح بيه بعدين: إعدادات الموبايل ← التطبيقات ← ' + APP_NAME + ' ← الأذونات' + (ios ? ' (في الآيفون: الإعدادات ← Safari أو ' + APP_NAME + ')' : '') + '.</div>' : '')
+        + '<button class="btn" id="go">ابدأ</button>');
+      $id('go').onclick = closeOv;
+    }
+    next();
+  }
+  if (standalone && !ls('mnziPermDone') && PERMS.length) setTimeout(runPerms, 1500);
 
   /* 🔗 كلام النظام مع التطبيق: النظام جوه إطار، فالحاجات اللي المتصفح بيمنعها جوه الإطار التطبيق بيعملها:
      hello ← يعرّف نفسه • title ← عنوان «MNZI | اسم الشركة» • share ← مشاركة PDF (واتساب) • dl ← تنزيل ملف • badge ← رقم على الأيقونة وإشعار • perm ← إذن الإشعارات
@@ -80,9 +158,10 @@ var APP_NAME = 'MNZI';   // الاسم في رسالة التثبيت والإش
   function perm() { return window.Notification ? Notification.permission : 'unsupported'; }
   function canContacts() { return !!(navigator.contacts && navigator.contacts.select); }
   function info() { return { sana: 'shell', perm: perm(), share: canShareFiles(), contacts: canContacts() }; }
-  var baseTitle = APP_NAME;
+  var baseTitle = APP_NAME, sysWin = null;   // sysWin: إطار النظام، عشان نبلّغه لما إذن الإشعارات يتغير
   window.addEventListener('message', function (e) {
     var m = e.data || {}, src = e.source; if (!m.sana || !src || !okOrigin(e.origin)) return;
+    sysWin = src;
     var reply = function (o) { try { src.postMessage(o, '*'); } catch (x) {} };
     if (m.sana === 'hello') reply(info());
     else if (m.sana === 'title') { if (typeof m.t === 'string') document.title = baseTitle = m.t.slice(0, 80); }   // «MNZI | اسم الشركة»
