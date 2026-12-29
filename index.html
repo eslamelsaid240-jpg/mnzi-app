@@ -44,6 +44,118 @@
 <div id="ov"><div class="card" id="ovc"></div></div>
 <iframe id="app" title="MNZI — شبكة الإدارة المتكاملة للمناطق والمواقع" allow="geolocation *; camera *; microphone *; clipboard-read *; clipboard-write *; fullscreen *; web-share *"></iframe>
 <script>
+/* 💧🌱 حركة شعار سنا الأندلس (APP_VER 172) — مأخوذة من فيديو الشركة: قطرة ماء تنزل ← دوائر على الأرض ← نبتة تكبر لورقتين ← المربع الأخضر ← اسم الشركة.
+   كلها كود (SVG + CSS) من غير فيديو، عشان تبقى خفيفة. ثلاثة استخدامات:
+   SFX.splash(onDone)  شاشة فتح التطبيق (حوالي ثانيتين ونص، اللمس يتخطّاها)
+   SFX.sprout()        النبتة مرة واحدة بعد تسجيل الدخول
+   كلاس sfx على الصفحة  ⇐ علامة التحميل (.spinner-border الكبيرة و.sfx-drop) تبقى قطرة ماء بدل الدائرة اللي بتلف
+   prefers-reduced-motion: الشعار ثابت من غير حركة. نفس الكود ده في src/Index.html وpwa/index.html وصفحة المعاينة */
+var SFX = (function () {
+  var G = '#2ba249', Y = '#eeee0a', D = '#279243';
+  var RM = false; try { RM = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+  function logo(mode) {   // mode: 'full' (شاشة الفتح) أو 'sprout' (النبتة بس)
+    var w = '<g class="sx-w">'
+      + '<path class="sx-ln" pathLength="1" stroke-width="12" d="M146,339C140,300 128,268 125,234"/>'
+      + '<path class="sx-ln" pathLength="1" stroke-width="11" d="M151,339C150,290 165,240 190,205L216,160"/>'
+      + '<path class="sx-ln sx-l2 sx-lv" pathLength="1" stroke-width="8" d="M216,160L258,112L300,58"/>'
+      + '<path class="sx-ln sx-l3 sx-lv" pathLength="1" stroke-width="5" d="M264,106L309,87"/>'
+      + '<path class="sx-ln sx-l3 sx-lv" pathLength="1" stroke-width="5" d="M216,160L212,107"/>'
+      + '<path class="sx-ln" pathLength="1" stroke-width="10" d="M141,338L106,300L84,276"/>'
+      + '<path class="sx-ln sx-l2" pathLength="1" stroke-width="7" d="M106,300L106,262"/>'
+      + '<g class="sx-br"><circle cx="90" cy="232" r="13"/><circle cx="106" cy="242" r="10"/><circle cx="76" cy="244" r="11"/><circle cx="64" cy="258" r="10"/>'
+      + '<circle cx="78" cy="262" r="10"/><circle cx="100" cy="256" r="9"/><circle cx="88" cy="250" r="10"/></g></g>';
+    var notch = '<g class="sx-nt" fill="none" stroke-linecap="round" stroke-width="3.5"><path d="M70,256L80,272"/><path d="M84,254L90,272"/><path d="M97,248L99,268"/></g>';
+    var yl = '<g class="sx-yl"><path fill="' + Y + '" d="M121,232C96,212 46,176 38,112C32,62 70,17 109,16C150,15 171,66 166,118C162,165 142,202 121,232Z"/>'
+      + '<g fill="none" stroke="' + D + '" stroke-linecap="round"><path stroke-width="9" d="M124,228C120,190 114,150 98,46"/><path stroke-width="6" d="M110,128L68,92"/><path stroke-width="6" d="M113,96L134,70"/><path stroke-width="5" d="M128,222L134,202"/></g></g>';
+    var bl = '<path class="sx-bl" fill="' + G + '" d="M185,212C166,168 182,110 226,56C256,20 316,10 329,56C342,106 282,160 185,212Z"/>';
+    var sq = mode === 'sprout' ? '' : '<g class="sx-sq"><path fill="' + G + '" d="M10,7H222C204,26 178,56 169,92L178,140V196L150,338H10Z"/>'
+      + '<path fill="' + D + '" d="M164,112L178,140V196C163,222 151,252 147,285L136,236C152,200 163,160 164,112Z"/></g>'
+      + '<path class="sx-lo" fill="' + G + '" d="M168,336C158,280 170,226 213,200C234,232 236,292 206,322C193,333 181,336 168,336Z"/>';
+    var drop = mode === 'sprout' ? '' : '<path class="sx-dp" fill="' + G + '" d="M148,-30C148,-30 140,-18 140,-12A8,8 0 0 0 156,-12C156,-18 148,-30 148,-30Z"/>'
+      + '<g class="sx-rp" fill="none" stroke="' + G + '" stroke-width="2.5"><ellipse class="sx-r1" cx="148" cy="338" rx="34" ry="7"/><ellipse class="sx-r2" cx="148" cy="338" rx="34" ry="7"/></g>'
+      + '<g class="sx-sp" fill="' + G + '"><circle class="sx-s1" cx="138" cy="332" r="3"/><circle class="sx-s2" cx="148" cy="330" r="3.4"/><circle class="sx-s3" cx="158" cy="332" r="3"/></g>';
+    return '<svg class="sx-svg sx-' + mode + '" viewBox="0 -40 340 390" aria-hidden="true">' + sq + yl + bl + w + notch + drop + '</svg>';
+  }
+  var CSS = ''
+    + '.sx-ov{position:fixed;inset:0;z-index:3000;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;transition:opacity .35s;font-family:inherit;-webkit-tap-highlight-color:transparent}'
+    + '.sx-ov.sx-out{opacity:0;pointer-events:none}.sx-ov.sx-in,.sx-sp-ov.sx-in{position:absolute}'
+    + '.sx-svg{width:min(52vw,210px);height:auto;overflow:visible}'
+    + '.sx-svg *{transform-box:fill-box}'
+    + '.sx-w{fill:' + G + '}.sx-ln{fill:none;stroke:' + G + ';stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:0}.sx-nt{stroke:' + G + '}'
+    + '.sx-dp,.sx-sp circle,.sx-rp ellipse{opacity:0}.sx-svg .sx-lv{stroke:#fff!important}.sx-full .sx-w{fill:#fff}.sx-full .sx-ln{stroke:#fff}'
+    + '.sx-t1{color:#1b2a22;font-weight:bold;font-size:clamp(17px,5.4vw,24px);margin-top:4px}'
+    + '.sx-t1:empty,.sx-t2:empty{display:none}.sx-t2{color:#1b2a22;font-weight:bold;font-size:clamp(10px,3vw,13px);letter-spacing:1px;font-family:Arial,Helvetica,sans-serif}'
+    + '.sx-ld{height:58px;margin-top:6px;opacity:0;transition:opacity .3s}.sx-ld.on{opacity:1}'
+    /* شاشة الفتح */
+    + '.sx-run .sx-dp{animation:sxDrop .45s cubic-bezier(.55,0,1,.45) both,sxHide .01s .45s both}'
+    + '.sx-run .sx-r1,.sx-run .sx-r2{transform-origin:center;animation:sxRip .55s .44s ease-out both}.sx-run .sx-r2{animation-delay:.58s}'
+    + '.sx-run .sx-s1{animation:sxS1 .45s .44s ease-out both}.sx-run .sx-s2{animation:sxS2 .45s .44s ease-out both}.sx-run .sx-s3{animation:sxS3 .45s .44s ease-out both}'
+    + '.sx-run .sx-ln{animation:sxGrow .45s .55s ease-out both}.sx-run .sx-l2{animation-delay:.8s}.sx-run .sx-l3{animation:sxGrow .3s 1.05s ease-out both}'
+    + '.sx-run .sx-br{transform-origin:48% 100%;animation:sxPop .35s .8s cubic-bezier(.3,1.6,.6,1) both}.sx-run .sx-nt{animation:sxFade .2s 1s both}'
+    + '.sx-run .sx-yl{transform-origin:65% 100%;animation:sxPop .45s .8s cubic-bezier(.3,1.5,.6,1) both}'
+    + '.sx-run .sx-bl{transform-origin:11% 100%;animation:sxPop .45s .95s cubic-bezier(.3,1.5,.6,1) both}'
+    + '.sx-run .sx-sq{transform-origin:50% 100%;animation:sxUp .38s 1.3s ease-out both}'
+    + '.sx-run .sx-lo{transform-origin:13% 100%;animation:sxPop .38s 1.35s ease-out both}'
+    + '.sx-run.sx-full .sx-w{animation:sxWf .25s 1.55s both}.sx-run.sx-full .sx-ln{animation:sxGrow .45s .55s ease-out both,sxWs .25s 1.55s both}'
+    + '.sx-run.sx-full .sx-l2{animation:sxGrow .45s .8s ease-out both,sxWs .25s 1.55s both}.sx-run.sx-full .sx-l3{animation:sxGrow .3s 1.05s ease-out both,sxWs .25s 1.55s both}'
+    + '.sx-run.sx-full .sx-nt{animation:sxFade .2s 1s both}'
+    + '.sx-ov.sx-go .sx-t1{animation:sxTxt .4s 1.7s ease-out both}.sx-ov.sx-go .sx-t2{animation:sxTxt .4s 1.85s ease-out both}'
+    /* النبتة بعد الدخول: أسرع ومن غير قطرة ولا مربع */
+    + '.sx-sprout .sx-ln{animation:sxGrow .35s ease-out both}.sx-sprout .sx-l2{animation-delay:.2s}.sx-sprout .sx-l3{animation:sxGrow .2s .45s ease-out both}'
+    + '.sx-sprout .sx-br{transform-origin:48% 100%;animation:sxPop .3s .2s cubic-bezier(.3,1.6,.6,1) both}.sx-sprout .sx-nt{animation:sxFade .2s .35s both}'
+    + '.sx-sprout .sx-yl{transform-origin:65% 100%;animation:sxPop .4s .2s cubic-bezier(.3,1.5,.6,1) both}'
+    + '.sx-sprout .sx-bl{transform-origin:11% 100%;animation:sxPop .4s .35s cubic-bezier(.3,1.5,.6,1) both}'
+    + '.sx-sp-ov{position:fixed;inset:0;z-index:3000;background:#fffffff2;display:flex;align-items:center;justify-content:center;pointer-events:none;transition:opacity .35s}'
+    + '.sx-sp-ov.sx-out{opacity:0}.sx-sp-ov .sx-svg{width:min(34vw,130px)}'
+    /* التخطي: كل الحركات تقفز لآخرها */
+    + '.sx-end *,.sx-end{animation-duration:0s!important;animation-delay:0s!important}'
+    /* علامة التحميل: قطرة تنزل وتعمل دوائر */
+    + '.sfx-drop,.sfx .spinner-border:not(.spinner-border-sm){display:inline-block;position:relative;width:56px!important;height:56px!important;border:0!important;border-radius:0;background:none;animation:none!important;vertical-align:middle}'
+    + '.sfx-drop:before,.sfx .spinner-border:not(.spinner-border-sm):before{content:"";position:absolute;left:50%;top:4px;width:13px;height:13px;margin-left:-6.5px;background:' + G + ';border-radius:0 50% 50% 50%;transform:rotate(45deg);animation:sxLd 1.15s cubic-bezier(.55,0,1,.45) infinite}'
+    + '.sfx-drop:after,.sfx .spinner-border:not(.spinner-border-sm):after{content:"";position:absolute;left:50%;bottom:6px;width:44px;height:11px;margin-left:-22px;border:2.5px solid ' + G + ';border-radius:50%;box-sizing:border-box;opacity:0;animation:sxLr 1.15s ease-out infinite}'
+    + '@keyframes sxLd{0%{transform:translateY(0) rotate(45deg);opacity:0}12%{opacity:1}55%{transform:translateY(30px) rotate(45deg);opacity:1}58%,100%{transform:translateY(30px) rotate(45deg);opacity:0}}'
+    + '@keyframes sxLr{0%,54%{transform:scale(.15);opacity:0}58%{opacity:1}100%{transform:scale(1);opacity:0}}'
+    + '@keyframes sxDrop{from{transform:translateY(-260px);opacity:1}to{transform:translateY(356px);opacity:1}}'
+    + '@keyframes sxHide{to{opacity:0}}@keyframes sxFade{from{opacity:0}to{opacity:1}}'
+    + '@keyframes sxRip{0%{transform:scale(.1);opacity:0}8%{opacity:1}100%{transform:scale(1.6);opacity:0}}'
+    + '@keyframes sxS1{0%{transform:translate(0,0);opacity:0}10%{opacity:1}50%{transform:translate(-14px,-22px)}100%{transform:translate(-22px,0);opacity:0}}'
+    + '@keyframes sxS2{0%{transform:translate(0,0);opacity:0}10%{opacity:1}50%{transform:translate(0,-30px)}100%{transform:translate(0,-6px);opacity:0}}'
+    + '@keyframes sxS3{0%{transform:translate(0,0);opacity:0}10%{opacity:1}50%{transform:translate(14px,-22px)}100%{transform:translate(22px,0);opacity:0}}'
+    + '@keyframes sxGrow{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}'
+    + '@keyframes sxPop{from{transform:scale(0)}to{transform:scale(1)}}'
+    + '@keyframes sxUp{from{transform:scaleY(0)}to{transform:scaleY(1)}}'
+    + '@keyframes sxWf{from{fill:' + G + '}to{fill:#fff}}@keyframes sxWs{from{stroke:' + G + '}to{stroke:#fff}}'
+    + '@keyframes sxTxt{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}'
+    + '@media (prefers-reduced-motion:reduce){.sfx-drop:before,.sfx .spinner-border:not(.spinner-border-sm):before{animation:none!important;transform:translateY(14px) rotate(45deg)}.sfx-drop:after,.sfx .spinner-border:not(.spinner-border-sm):after{animation:none!important;opacity:.5}}';
+  function css() { if (document.getElementById('sxCss')) return; var s = document.createElement('style'); s.id = 'sxCss'; s.textContent = CSS; (document.head || document.documentElement).appendChild(s); }
+  function esc(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function el(h) { var d = document.createElement('div'); d.innerHTML = h; return d.firstChild; }
+  /* شاشة الفتح. o = { t1: الاسم العربي، t2: السطر الإنجليزي، wait: true ⇐ بعد الحركة يفضل الشعار وعلامة التحميل لحد ما تنادي close() } */
+  function splash(o) {
+    o = o || {}; css();
+    var ov = el('<div class="sx-ov sx-go" role="img" aria-label="' + esc(o.t1) + '">' + logo('full')
+      + '<div class="sx-t1">' + esc(o.t1) + '</div><div class="sx-t2" dir="ltr">' + esc(o.t2) + '</div><div class="sx-ld"><span class="sfx-drop"></span></div></div>');
+    var svg = ov.querySelector('svg'), done = false, closed = false, waitT;
+    if (!RM && !o.still) svg.classList.add('sx-run'); else ov.classList.add('sx-end');
+    function finish() { if (done) return; done = true; if (o.wait) { waitT = setTimeout(function () { ov.querySelector('.sx-ld').classList.add('on'); }, 250); } else close(); if (o.onDone) o.onDone(); }
+    function close() { if (closed) return; closed = true; clearTimeout(waitT); ov.classList.add('sx-out'); setTimeout(function () { if (ov.parentNode) ov.parentNode.removeChild(ov); if (o.onClose) o.onClose(); }, 380); }
+    function skip() { ov.classList.add('sx-end'); finish(); }
+    ov.addEventListener('click', skip);
+    if (o.host) ov.classList.add('sx-in'); (o.host || document.body || document.documentElement).appendChild(ov);
+    setTimeout(finish, RM || o.still ? 500 : 2450);
+    return { close: close, skip: skip, el: ov };
+  }
+  function sprout(o) {
+    o = o || {}; if (RM) return; css();
+    var ov = el('<div class="sx-sp-ov" aria-hidden="true">' + logo('sprout') + '</div>');
+    if (o.host) ov.classList.add('sx-in'); (o.host || document.body || document.documentElement).appendChild(ov);
+    setTimeout(function () { ov.classList.add('sx-out'); }, o.hold || 1050);
+    setTimeout(function () { if (ov.parentNode) ov.parentNode.removeChild(ov); }, (o.hold || 1050) + 400);
+  }
+  return { splash: splash, sprout: sprout, css: css, logo: logo, reduced: RM };
+})();
+</script>
+<script>
 /* رابط النظام لكل شركة (رابط النشر بتاع Apps Script اللي آخره /exec) — نفس الملفات بتترفع على ريبو كل شركة،
    والصفحة بتختار الرابط من اسم الريبو في العنوان (github.io/<الريبو>/). أي ريبو مش في القايمة بيفتح نسخة MNZI. */
 var APPS = {
@@ -51,11 +163,22 @@ var APPS = {
   'sana': 'https://script.google.com/macros/s/AKfycbyH8fRdKsVqrIt8432-L1L6aup24bi2QsuhfMCLcHv0c61WA7fheNVxnj3w3AbXijpB/exec'        // سنا الأندلس (الموقع الأساسي)
 };
 var APP_URL = APPS[(location.pathname.split('/')[1] || '').toLowerCase()] || APPS['mnzi-app'];
-var APP_NAME = 'MNZI';   // الاسم في رسالة التثبيت والإشعارات
+var APP_NAME = 'MNZI';
+var SANA = (location.pathname.split('/')[1] || '').toLowerCase() === 'sana';   // 💧🌱 ريبو سنا: شاشة الفتح بحركة شعار سنا (قطرة ← نبتة ← الشعار) وعلامة التحميل قطرة • MNZI زي ما هو   // الاسم في رسالة التثبيت والإشعارات
 
 (function () {
   var f = document.getElementById('app'), sp = document.getElementById('splash'), off = document.getElementById('off');
-  function hide() { sp.style.opacity = 0; setTimeout(function () { sp.style.display = 'none'; }, 300); }
+  var sx = null, sxDone = false, sxLoaded = false;
+  if (SANA && navigator.onLine) {   // 💧 الحركة بتشتغل والنظام بيحمّل ورا (وقت الانتظار نفسه) • بعدها الشعار ثابت وقطرة التحميل لحد ما يفتح • اللمس يتخطّى الحركة
+    sp.style.display = 'none';
+    var seen = false; try { seen = sessionStorage.getItem('sfxSplash') === '1'; sessionStorage.setItem('sfxSplash', '1'); } catch (e) {}
+    var br = {}; try { br = JSON.parse(localStorage.getItem('sfxBrand') || '{}') || {}; } catch (e) {}   // الاسمين من إعدادات النظام (بيبعتهم في كل فتحة) ⇐ لو الاسم اتغير في الإعدادات يتغير هنا من الفتحة اللي بعدها
+    sx = SFX.splash({ wait: true, still: seen, t1: String(br.ar || '').slice(0, 80), t2: String(br.en || '').slice(0, 80), onDone: function () { sxDone = true; if (sxLoaded) sx.close(); } });
+  }
+  function hide() {
+    if (sx) { sxLoaded = true; if (sxDone) sx.close(); return; }
+    sp.style.opacity = 0; setTimeout(function () { sp.style.display = 'none'; }, 300);
+  }
   if (!navigator.onLine) { off.style.display = 'flex'; sp.style.display = 'none'; }
   else { f.addEventListener('load', function () { setTimeout(hide, 600); }); setTimeout(hide, 12000); f.src = APP_URL; }
   window.addEventListener('online', function () { if (off.style.display === 'flex') location.reload(); });
@@ -175,6 +298,7 @@ var APP_NAME = 'MNZI';   // الاسم في رسالة التثبيت والإش
     sysWin = src;
     var reply = function (o) { try { src.postMessage(o, '*'); } catch (x) {} };
     if (m.sana === 'hello') reply(info());
+    else if (m.sana === 'brand') { try { localStorage.setItem('sfxBrand', JSON.stringify({ ar: String(m.ar || '').slice(0, 80), en: String(m.en || '').slice(0, 80) })); } catch (x) {} }   // 💧 اسم الشركة لشاشة الفتح
     else if (m.sana === 'title') { if (typeof m.t === 'string') document.title = baseTitle = m.t.slice(0, 80); }   // «MNZI | اسم الشركة»
     else if (m.sana === 'share') {
       var fl; try { fl = toFile(m); } catch (x) { return reply({ sana: 'shared', ok: false, err: 'bad' }); }
