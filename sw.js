@@ -1,5 +1,5 @@
 /* بيحفظ غلاف التطبيق بس (الصفحة والأيقونات) عشان يفتح بسرعة ويقبل التثبيت — بيانات النظام نفسها دايمًا من النت */
-var C = 'mnzi-shell-v4', FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png'];   // v4: رسالة التثبيت في نص الشاشة + الأذونات بعد التثبيت
+var C = 'mnzi-shell-v5', FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png'];   // v5: نصوص التثبيت والأذونات بالفصحى
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(C).then(function (c) { return c.addAll(FILES); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== C; }).map(function (k) { return caches.delete(k); })); }));
