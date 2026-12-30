@@ -311,7 +311,7 @@ var SANA = (location.pathname.split('/')[1] || '').toLowerCase() === 'sana';   /
   if (standalone && !ls('mnziPermDone') && PERMS.length) setTimeout(runPerms, 1500);
 
   /* 🔗 كلام النظام مع التطبيق: النظام جوه إطار، فالحاجات اللي المتصفح بيمنعها جوه الإطار التطبيق بيعملها:
-     hello ← يعرّف نفسه • title ← عنوان «MNZI | اسم الشركة» • share ← مشاركة PDF (واتساب) • dl ← تنزيل ملف • badge ← رقم على الأيقونة وإشعار • perm ← إذن الإشعارات
+     hello ← يعرّف نفسه • bio.* ← البصمة أو الوجه (APP_VER 214) • title ← عنوان «MNZI | اسم الشركة» • share ← مشاركة PDF (واتساب) • dl ← تنزيل ملف • badge ← رقم على الأيقونة وإشعار • perm ← إذن الإشعارات
      contacts ← يفتح أسماء الموبايل ويرجّع الرقم (أندرويد Chrome بس)
      🛡️ بيقبل الرسايل من صفحات جوجل بس (script.google.com وملفات googleusercontent) — أي صفحة تانية بتتجاهل */
   function okOrigin(o) { try { return /(^|\.)googleusercontent\.com$|(^|\.)google\.com$/.test(new URL(o).hostname) && /^https:/.test(o); } catch (e) { return false; } }
@@ -320,13 +320,75 @@ var SANA = (location.pathname.split('/')[1] || '').toLowerCase() === 'sana';   /
   function canShareFiles() { try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.pdf', { type: 'application/pdf' })] })); } catch (e) { return false; } }
   function perm() { return window.Notification ? Notification.permission : 'unsupported'; }
   function canContacts() { return !!(navigator.contacts && navigator.contacts.select); }
-  function info() { return { sana: 'shell', perm: perm(), share: canShareFiles(), contacts: canContacts(), reload: true }; }
+  function info() { return { sana: 'shell', perm: perm(), share: canShareFiles(), contacts: canContacts(), reload: true, bio: BIO.ok, bioOn: BIO.list().length > 0, bioIds: BIO.list().map(function (x) { return x.cid; }) }; }
+
+  /* 🔐 APP_VER 214 (غلاف v12): الدخول بالبصمة أو الوجه — اختياري لكل مستخدم.
+     المتصفح لا يسمح بالبصمة داخل إطار جوجل، فالغلاف (هذه الصفحة) هو الذي يطلبها من الجوال (WebAuthn) ويرجّع للنظام «توقيعًا» يتحقق منه السيرفر بنفسه.
+     المفتاح السري يبقى داخل شريحة الأمان في الجوال ولا يخرج منها، وصورة البصمة أو الوجه لا تصل إلى أي مكان. هنا نحفظ رقم المفتاح فقط (ليس سرًّا).
+     bio.create ← تفعيل • bio.get ← دخول أو فتح القفل • bio.save ← حفظ رقم المفتاح بعد قبول السيرفر • bio.forget ← إيقافه على هذا الجهاز */
+  var REPO = (location.pathname.split('/')[1] || 'mnzi-app').toLowerCase();
+  var BIO = {
+    ok: false, key: 'mnziBio|' + REPO,
+    list: function () { try { var L = JSON.parse(localStorage.getItem(this.key) || '[]'); return Array.isArray(L) ? L.filter(function (x) { return x && x.cid; }) : []; } catch (e) { return []; } },
+    put: function (L) { try { if (L.length) localStorage.setItem(this.key, JSON.stringify(L.slice(0, 5))); else localStorage.removeItem(this.key); } catch (e) {} }
+  };
+  var bioReady = (function () {
+    try { if (!window.PublicKeyCredential || !navigator.credentials || !PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable || !window.isSecureContext) return Promise.resolve(false);
+      return Promise.race([PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().then(function (v) { BIO.ok = !!v; return BIO.ok; }, function () { return false; }),
+        new Promise(function (r) { setTimeout(function () { r(false); }, 1500); })]); } catch (e) { return Promise.resolve(false); }   // ما يأخّرش رد «hello» أكثر من ثانية ونص
+  })();
+  var BTX = {
+    ar: { t1: 'تفعيل الدخول بالبصمة أو الوجه', d1: 'سيطلب الجوال بصمتك أو وجهك مرة واحدة للتأكيد. بعدها تدخل وتفتح القفل بها، ويبقى الكود متاحًا دائمًا.', b1: 'تفعيل', t2: 'الدخول بالبصمة أو الوجه', d2: 'استخدم بصمتك أو وجهك للدخول.', b2: 'متابعة', no: 'استخدم الكود', cx: 'إلغاء' },
+    en: { t1: 'Turn on fingerprint or face login', d1: 'Your phone will ask for your fingerprint or face once to confirm. After that you can log in and unlock with it, and your code always works too.', b1: 'Turn on', t2: 'Fingerprint or face login', d2: 'Use your fingerprint or face to log in.', b2: 'Continue', no: 'Use my code', cx: 'Cancel' },
+    ur: { t1: 'فنگر پرنٹ یا چہرے سے لاگ ان آن کریں', d1: 'تصدیق کے لیے فون ایک بار آپ کا فنگر پرنٹ یا چہرہ مانگے گا۔ اس کے بعد آپ اسی سے لاگ ان اور ان لاک کر سکیں گے، اور آپ کا کوڈ بھی ہمیشہ چلے گا۔', b1: 'آن کریں', t2: 'فنگر پرنٹ یا چہرے سے لاگ ان', d2: 'لاگ ان کے لیے اپنا فنگر پرنٹ یا چہرہ استعمال کریں۔', b2: 'جاری رکھیں', no: 'کوڈ استعمال کریں', cx: 'منسوخ' }
+  };
+  function b64e(buf) { var b = new Uint8Array(buf), s = ''; for (var i = 0; i < b.length; i++) s += String.fromCharCode(b[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function b64d(s) { s = String(s || '').replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var b = atob(s), u = new Uint8Array(b.length); for (var i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
+  /* المتصفح يطلب ضغطة من المستخدم على هذه الصفحة نفسها قبل البصمة (خصوصًا الآيفون): إذا لم تكن الضغطة وصلت هنا تظهر بطاقة بزر واحد */
+  function bioTap(lang, mode, run, cancel) {
+    var t = BTX[lang] || BTX[LNG] || BTX.ar, dir = (lang || LNG) === 'en' ? 'ltr' : 'rtl';
+    if (navigator.userActivation && navigator.userActivation.isActive) return run();
+    show('<div dir="' + dir + '"><div class="ic">🔐</div><h3>' + (mode === 'create' ? t.t1 : t.t2) + '</h3><div>' + (mode === 'create' ? t.d1 : t.d2) + '</div>'
+      + '<button class="btn" id="bioGo">' + (mode === 'create' ? t.b1 : t.b2) + '</button><button class="lnk" id="bioNo">' + (mode === 'create' ? t.cx : t.no) + '</button></div>');
+    $id('bioGo').onclick = function () { closeOv(); run(); };
+    $id('bioNo').onclick = function () { closeOv(); cancel(); };
+  }
+  function bioErr(x) { var n = (x && x.name) || ''; return n === 'NotAllowedError' || n === 'AbortError' ? 'cancel' : n === 'InvalidStateError' ? 'exists' : n === 'NotSupportedError' ? 'unsupported' : n === 'SecurityError' ? 'security' : 'error'; }
+  function bioMsg(m, reply) {
+    var done = function (o) { o.sana = 'bio'; o.id = m.id; reply(o); };
+    if (!BIO.ok) return done({ ok: false, err: 'unsupported' });
+    if (m.sana === 'bio.create') {
+      bioTap(m.lang, 'create', function () {
+        var pk = { challenge: b64d(m.ch), rp: { name: String(m.rp || APP_NAME).slice(0, 60), id: location.hostname },
+          user: { id: b64d(m.uid), name: String(m.name || '').slice(0, 60) || 'user', displayName: String(m.name || '').slice(0, 60) || 'user' },
+          pubKeyCredParams: [{ type: 'public-key', alg: -7 }], timeout: 90000, attestation: 'none',
+          authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred', requireResidentKey: false },
+          excludeCredentials: (m.ex || []).map(function (id) { return { type: 'public-key', id: b64d(id) }; }) };
+        navigator.credentials.create({ publicKey: pk }).then(function (c) {
+          done({ ok: true, cred: { id: b64e(c.rawId), cdj: b64e(c.response.clientDataJSON), ao: b64e(c.response.attestationObject) } });
+        }).catch(function (x) { done({ ok: false, err: bioErr(x) }); });
+      }, function () { done({ ok: false, err: 'cancel' }); });
+    } else if (m.sana === 'bio.get') {
+      var L = BIO.list(); if (!L.length) return done({ ok: false, err: 'none' });
+      bioTap(m.lang, 'get', function () {
+        navigator.credentials.get({ publicKey: { challenge: b64d(m.ch), rpId: location.hostname, timeout: 90000, userVerification: 'required',
+          allowCredentials: L.map(function (x) { return { type: 'public-key', id: b64d(x.cid), transports: ['internal', 'hybrid'] }; }) } }).then(function (c) {
+          done({ ok: true, a: { id: b64e(c.rawId), cdj: b64e(c.response.clientDataJSON), ad: b64e(c.response.authenticatorData), sig: b64e(c.response.signature) } });
+        }).catch(function (x) { done({ ok: false, err: bioErr(x) }); });
+      }, function () { done({ ok: false, err: 'code' }); });
+    } else if (m.sana === 'bio.save') {
+      var S0 = BIO.list().filter(function (x) { return x.cid !== m.cid; }); if (m.cid) S0.unshift({ cid: String(m.cid).slice(0, 400), nm: String(m.nm || '').slice(0, 60) }); BIO.put(S0); done({ ok: true });
+    } else if (m.sana === 'bio.forget') {
+      BIO.put(m.all ? [] : BIO.list().filter(function (x) { return x.cid !== m.cid; })); done({ ok: true });
+    }
+  }
   var baseTitle = APP_NAME, sysWin = null;   // sysWin: إطار النظام، عشان نبلّغه لما إذن الإشعارات يتغير
   window.addEventListener('message', function (e) {
     var m = e.data || {}, src = e.source; if (!m.sana || !src || !okOrigin(e.origin)) return;
     sysWin = src;
     var reply = function (o) { try { src.postMessage(o, '*'); } catch (x) {} };
-    if (m.sana === 'hello') reply(info());
+    if (m.sana === 'hello') bioReady.then(function () { reply(info()); });   // 🔐 بعد معرفة هل الجوال يدعم البصمة
+    else if (/^bio\./.test(m.sana)) bioMsg(m, function (o) { reply(o); if (/^bio\.(save|forget)$/.test(m.sana)) reply(info()); });
     else if (m.sana === 'brand') { try { localStorage.setItem('sfxBrand', JSON.stringify({ ar: String(m.ar || '').slice(0, 80), en: String(m.en || '').slice(0, 80) })); } catch (x) {} }   // 💧 اسم الشركة لشاشة الفتح
     else if (m.sana === 'reload') {   // 🔄 APP_VER 211: نسخة جديدة من النظام — النظام نفسه يختار لحظة آمنة ويطلبها، فيُعاد تحميله بهدوء خلف شاشة التحميل
       if (!navigator.onLine) return; rl = true; sp.style.display = 'flex'; sp.style.opacity = 1; f.src = APP_URL; setTimeout(function () { if (rl) hide(); }, 12000);
