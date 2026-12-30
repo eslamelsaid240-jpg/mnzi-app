@@ -40,7 +40,7 @@
 </head>
 <body>
 <div id="splash"><img src="icon-512.png" alt=""><div class="t" dir="ltr" style="letter-spacing:2px">MNZI</div><div class="spin"></div><div class="s">جاري التحميل…</div></div>
-<div id="off"><div style="font-size:42px">📶</div><b>مفيش اتصال بالإنترنت</b><div style="color:#666">النظام محتاج نت عشان يشتغل. اتأكد من النت وجرّب تاني.</div><button class="btn" onclick="location.reload()">جرّب تاني</button></div>
+<div id="off"><div style="font-size:42px">📶</div><b>لا يوجد اتصال بالإنترنت</b><div style="color:#666">يحتاج النظام إلى الإنترنت ليعمل. تأكد من الاتصال ثم أعد المحاولة.</div><button class="btn" onclick="location.reload()">أعد المحاولة</button></div>
 <div id="ov"><div class="card" id="ovc"></div></div>
 <iframe id="app" title="MNZI — شبكة الإدارة المتكاملة للمناطق والمواقع" allow="geolocation *; camera *; microphone *; clipboard-read *; clipboard-write *; fullscreen *; web-share *"></iframe>
 <script>
@@ -168,7 +168,7 @@ var SANA = (location.pathname.split('/')[1] || '').toLowerCase() === 'sana';   /
 
 (function () {
   var f = document.getElementById('app'), sp = document.getElementById('splash'), off = document.getElementById('off');
-  var sx = null, sxDone = false, sxLoaded = false;
+  var sx = null, sxDone = false, sxLoaded = false, rl = false;   // rl: إعادة تحميل النظام بعد تحديث (APP_VER 211)
   if (SANA && navigator.onLine) {   // 💧 الحركة بتشتغل والنظام بيحمّل ورا (وقت الانتظار نفسه) • بعدها الشعار ثابت وقطرة التحميل لحد ما يفتح • اللمس يتخطّى الحركة
     sp.style.display = 'none';
     var seen = false; try { seen = sessionStorage.getItem('sfxSplash') === '1'; sessionStorage.setItem('sfxSplash', '1'); } catch (e) {}
@@ -176,7 +176,8 @@ var SANA = (location.pathname.split('/')[1] || '').toLowerCase() === 'sana';   /
     sx = SFX.splash({ wait: true, still: seen, t1: String(br.ar || '').slice(0, 80), t2: String(br.en || '').slice(0, 80), onDone: function () { sxDone = true; if (sxLoaded) sx.close(); } });
   }
   function hide() {
-    if (sx) { sxLoaded = true; if (sxDone) sx.close(); return; }
+    if (sx && !rl) { sxLoaded = true; if (sxDone) sx.close(); return; }
+    rl = false;
     sp.style.opacity = 0; setTimeout(function () { sp.style.display = 'none'; }, 300);
   }
   if (!navigator.onLine) { off.style.display = 'flex'; sp.style.display = 'none'; }
@@ -189,6 +190,31 @@ var SANA = (location.pathname.split('/')[1] || '').toLowerCase() === 'sana';   /
   var ua = navigator.userAgent, standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
   var ios = /iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && 'ontouchend' in document), android = /android/i.test(ua);
   var iosSafari = ios && !/crios|fxios|edgios|opios|fban|fbav|instagram|line\//i.test(ua) && /safari/i.test(ua);
+  /* 🤖 APP_VER 213 بطلب إسلام: على أندرويد من متصفح غير Chrome (مثل متصفح سامسونج) يظهر أحيانًا تحذير Google Play Protect «تم حظر تطبيق غير آمن» عند التثبيت.
+     فإذا لم يكن المتصفح Chrome نعرض في نافذة التثبيت سطرًا واضحًا: ثبّت من Google Chrome، مع زر «فتح في Chrome» وزر «نسخ الرابط»، بلغة الجوال (عربي / English / اردو). */
+  var andChrome = android && /chrome\/\d/i.test(ua) && !/samsungbrowser|miuibrowser|huaweibrowser|heytapbrowser|vivobrowser|ucbrowser|yabrowser|opr\/|opera|edga|firefox|duckduckgo|fban|fbav|instagram|line\/|; wv\)|version\/[\d.]+ chrome/i.test(ua);
+  var andOther = android && !andChrome;
+  var LNG = (function () { var l = String((navigator.languages && navigator.languages[0]) || navigator.language || 'ar').toLowerCase(); return l.indexOf('ur') === 0 ? 'ur' : l.indexOf('ar') === 0 ? 'ar' : 'en'; })();
+  var CHR = {
+    ar: ['ثبّت التطبيق من متصفح Google Chrome', 'أنت تفتح الرابط من متصفح آخر (مثل متصفح سامسونج)، وقد يظهر عند التثبيت منه تحذير من Google Play Protect. افتح الرابط في Chrome وثبّت التطبيق من هناك.', 'فتح في Chrome', 'نسخ الرابط', 'تم نسخ الرابط — الصقه في Chrome'],
+    en: ['Install the app from Google Chrome', 'You opened this link in another browser (such as Samsung Internet), which may show a Google Play Protect warning when installing. Open the link in Chrome and install the app from there.', 'Open in Chrome', 'Copy link', 'Link copied — paste it in Chrome'],
+    ur: ['ایپ Google Chrome سے انسٹال کریں', 'آپ نے یہ لنک کسی دوسرے براؤزر (جیسے Samsung Internet) میں کھولا ہے، جس سے انسٹال کرتے وقت Google Play Protect کی وارننگ آ سکتی ہے۔ لنک Chrome میں کھولیں اور وہاں سے ایپ انسٹال کریں۔', 'Chrome میں کھولیں', 'لنک کاپی کریں', 'لنک کاپی ہو گیا — Chrome میں پیسٹ کریں']
+  };
+  function chromeBox() {
+    var t = CHR[LNG], dir = LNG === 'en' ? 'ltr' : 'rtl', both = LNG !== 'ar';
+    var one = function (x, d) { return '<div dir="' + d + '" style="margin-bottom:6px"><b>' + x[0] + '</b><div style="font-size:13.5px">' + x[1] + '</div></div>'; };
+    return '<div style="background:#fff7e6;border:1px solid #f0c36d;border-radius:12px;padding:10px 12px;margin:10px 0;text-align:' + (dir === 'ltr' ? 'left' : 'right') + '">'
+      + (both ? one(CHR.ar, 'rtl') : '') + one(t, dir)
+      + '<button class="btn" id="chOpen" style="margin-top:6px">🌐 ' + t[2] + '</button><button class="lnk" id="chCopy">📋 ' + t[3] + '</button><div id="chMsg" class="ok" style="display:none;font-size:13px">' + t[4] + '</div></div>';
+  }
+  function chromeWire() {
+    var o = $id('chOpen'), c = $id('chCopy'), url = location.href.split('#')[0];
+    if (o) o.onclick = function () { location.href = 'intent://' + url.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(url) + ';end'; };
+    if (c) c.onclick = function () {
+      var ok = function () { $id('chMsg').style.display = 'block'; };
+      try { navigator.clipboard.writeText(url).then(ok, function () { prompt('', url); }); } catch (e) { try { prompt('', url); } catch (x) {} }
+    };
+  }
   var ov = document.getElementById('ov'), ovc = document.getElementById('ovc'), deferred = null, instShown = '';
   function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
   function show(html) { ovc.innerHTML = html; ov.style.display = 'flex'; }
@@ -199,6 +225,7 @@ var SANA = (location.pathname.split('/')[1] || '').toLowerCase() === 'sana';   /
   function snoozed() { var t = +(ls('mnziInstLater') || 0); return Date.now() - t < 864e5; }   // «ليس الآن» بس = ترجع تظهر بعد يوم • «حسنًا» بتقفلها للزيارة دي بس
   function closeInst() { closeOv(); if (!standalone && instShown !== 'done') fab.style.display = 'block'; }
   function installBtn() {
+    if (andOther) return installSteps();   // 🤖 213: من متصفح غير Chrome على أندرويد نوجّه إلى Chrome بدل زر التثبيت (التثبيت من هنا قد يظهر تحذير Play Protect)
     instShown = 'btn';
     show(HEAD + '<button class="btn" id="inst">📲 تثبيت التطبيق</button><button class="lnk" id="lt">ليس الآن</button>');
     $id('lt').onclick = later;
@@ -209,10 +236,11 @@ var SANA = (location.pathname.split('/')[1] || '').toLowerCase() === 'sana';   /
     if (ios) st = (iosSafari ? '' : '0. افتح هذا الرابط في <b>Safari</b> (إذا كان مفتوحًا من واتساب أو Chrome: انسخ الرابط وافتحه في Safari).<br>')
       + '1. اضغط زر المشاركة <b>⬆️</b> (أسفل Safari، أو من قائمة <b>«⋯»</b> في الإصدارات الأحدث).<br>2. مرّر القائمة واختر <b>«إضافة إلى الشاشة الرئيسية»</b>.<br>3. اضغط <b>«إضافة»</b>، ثم افتح التطبيق من الأيقونة.'
       + '<div style="color:#666;font-size:12.5px;margin-top:6px">إذا لم يظهر خيار الإضافة فالرابط مفتوح داخل تطبيق آخر (مثل واتساب): افتح القائمة واختر «فتح في Safari».</div>';
+    else if (andOther) st = '1. اضغط <b>«🌐 فتح في Chrome»</b> بالأعلى (أو انسخ الرابط والصقه في Chrome).<br>2. في Chrome اضغط ⋮ في الأعلى.<br>3. اختر <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>.';
     else if (android) st = '1. إذا كان الرابط مفتوحًا من واتساب: اضغط ⋮ في الأعلى ← <b>«فتح في Chrome»</b>.<br>2. في Chrome اضغط ⋮ في الأعلى.<br>3. اختر <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>.';
     else st = 'افتح الصفحة من <b>Chrome</b> أو <b>Edge</b>، واضغط أيقونة التثبيت <b>⊕</b> في آخر شريط العنوان.';
-    show(HEAD + '<div class="steps">' + st + '</div><button class="btn" id="ok1">حسنًا</button>');
-    $id('ok1').onclick = closeInst;
+    show(HEAD + (andOther ? chromeBox() : '') + '<div class="steps">' + st + '</div><button class="btn" id="ok1">حسنًا</button>');
+    $id('ok1').onclick = closeInst; if (andOther) chromeWire();
   }
   function installed() {
     instShown = 'done'; fab.style.display = 'none';
@@ -292,7 +320,7 @@ var SANA = (location.pathname.split('/')[1] || '').toLowerCase() === 'sana';   /
   function canShareFiles() { try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.pdf', { type: 'application/pdf' })] })); } catch (e) { return false; } }
   function perm() { return window.Notification ? Notification.permission : 'unsupported'; }
   function canContacts() { return !!(navigator.contacts && navigator.contacts.select); }
-  function info() { return { sana: 'shell', perm: perm(), share: canShareFiles(), contacts: canContacts() }; }
+  function info() { return { sana: 'shell', perm: perm(), share: canShareFiles(), contacts: canContacts(), reload: true }; }
   var baseTitle = APP_NAME, sysWin = null;   // sysWin: إطار النظام، عشان نبلّغه لما إذن الإشعارات يتغير
   window.addEventListener('message', function (e) {
     var m = e.data || {}, src = e.source; if (!m.sana || !src || !okOrigin(e.origin)) return;
@@ -300,6 +328,9 @@ var SANA = (location.pathname.split('/')[1] || '').toLowerCase() === 'sana';   /
     var reply = function (o) { try { src.postMessage(o, '*'); } catch (x) {} };
     if (m.sana === 'hello') reply(info());
     else if (m.sana === 'brand') { try { localStorage.setItem('sfxBrand', JSON.stringify({ ar: String(m.ar || '').slice(0, 80), en: String(m.en || '').slice(0, 80) })); } catch (x) {} }   // 💧 اسم الشركة لشاشة الفتح
+    else if (m.sana === 'reload') {   // 🔄 APP_VER 211: نسخة جديدة من النظام — النظام نفسه يختار لحظة آمنة ويطلبها، فيُعاد تحميله بهدوء خلف شاشة التحميل
+      if (!navigator.onLine) return; rl = true; sp.style.display = 'flex'; sp.style.opacity = 1; f.src = APP_URL; setTimeout(function () { if (rl) hide(); }, 12000);
+    }
     else if (m.sana === 'title') { if (typeof m.t === 'string') document.title = baseTitle = m.t.slice(0, 80); }   // «MNZI | اسم الشركة»
     else if (m.sana === 'share') {
       var fl; try { fl = toFile(m); } catch (x) { return reply({ sana: 'shared', ok: false, err: 'bad' }); }
