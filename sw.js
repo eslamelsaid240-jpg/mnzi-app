@@ -1,5 +1,5 @@
 /* بيحفظ غلاف التطبيق بس (الصفحة والأيقونات) عشان يفتح بسرعة ويقبل التثبيت — بيانات النظام نفسها دايمًا من النت */
-var C = 'mnzi-shell-v8', FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png'];   // v8: حركة شعار سنا في شاشة الفتح لريبو sana • v7: نفس الملفات لسنا وMNZI (الرابط حسب الريبو) + زرار التثبيت الصغير
+var C = 'mnzi-shell-v9', FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png'];   // v9: نافذة التثبيت فوق شاشة الفتح + خطوات الآيفون الأحدث • v8: حركة شعار سنا في شاشة الفتح لريبو sana • v7: نفس الملفات لسنا وMNZI (الرابط حسب الريبو) + زرار التثبيت الصغير
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(C).then(function (c) { return c.addAll(FILES); })); self.skipWaiting(); });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== C; }).map(function (k) { return caches.delete(k); })); }));

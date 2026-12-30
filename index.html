@@ -23,7 +23,7 @@
   @keyframes r{to{transform:rotate(360deg)}}
   #off{display:none;position:fixed;inset:0;background:#fff;z-index:6;align-items:center;justify-content:center;flex-direction:column;gap:12px;text-align:center;padding:20px}
   .btn{background:#1f4d3a;color:#fff;border:0;border-radius:10px;padding:10px 22px;font-size:15px;font-family:inherit;cursor:pointer}
-  #ov{display:none;position:fixed;inset:0;z-index:8;background:rgba(15,35,27,.55);align-items:center;justify-content:center;padding:18px}
+  #ov{display:none;position:fixed;inset:0;z-index:3500;background:rgba(15,35,27,.55);align-items:center;justify-content:center;padding:18px}
   #ov .card{background:#fff;border-radius:18px;max-width:380px;width:100%;padding:22px 20px 18px;text-align:center;box-shadow:0 10px 40px #0004;line-height:1.75;font-size:14.5px}
   #ov .card img{width:84px;border-radius:18px}
   #ov h3{margin:8px 0 6px;color:#1f4d3a;font-size:19px}
@@ -35,7 +35,7 @@
   #ov .lnk{display:block;width:100%;margin-top:6px;background:none;border:0;color:#666;font-size:14px;font-family:inherit;padding:8px;cursor:pointer}
   #ov .ok{color:#1f7a3a;font-weight:bold}
   #ov .bad{color:#b3261e}
-  #fab{display:none;position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:7;background:#1f4d3a;color:#fff;border:0;border-radius:22px;padding:9px 14px;font-size:13.5px;font-family:inherit;box-shadow:0 2px 10px #0003;cursor:pointer}
+  #fab{display:none;position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:3400;background:#1f4d3a;color:#fff;border:0;border-radius:22px;padding:9px 14px;font-size:13.5px;font-family:inherit;box-shadow:0 2px 10px #0003;cursor:pointer}
 </style>
 </head>
 <body>
@@ -207,7 +207,8 @@ var SANA = (location.pathname.split('/')[1] || '').toLowerCase() === 'sana';   /
   function installSteps() {
     instShown = 'steps'; var st;
     if (ios) st = (iosSafari ? '' : '0. افتح هذا الرابط في <b>Safari</b> (إذا كان مفتوحًا من واتساب أو Chrome: انسخ الرابط وافتحه في Safari).<br>')
-      + '1. اضغط زر المشاركة <b>⬆️</b> (أسفل Safari).<br>2. اختر <b>«إضافة إلى الشاشة الرئيسية»</b>.<br>3. اضغط <b>«إضافة»</b>، ثم افتح التطبيق من الأيقونة.';
+      + '1. اضغط زر المشاركة <b>⬆️</b> (أسفل Safari، أو من قائمة <b>«⋯»</b> في الإصدارات الأحدث).<br>2. مرّر القائمة واختر <b>«إضافة إلى الشاشة الرئيسية»</b>.<br>3. اضغط <b>«إضافة»</b>، ثم افتح التطبيق من الأيقونة.'
+      + '<div style="color:#666;font-size:12.5px;margin-top:6px">إذا لم يظهر خيار الإضافة فالرابط مفتوح داخل تطبيق آخر (مثل واتساب): افتح القائمة واختر «فتح في Safari».</div>';
     else if (android) st = '1. إذا كان الرابط مفتوحًا من واتساب: اضغط ⋮ في الأعلى ← <b>«فتح في Chrome»</b>.<br>2. في Chrome اضغط ⋮ في الأعلى.<br>3. اختر <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>.';
     else st = 'افتح الصفحة من <b>Chrome</b> أو <b>Edge</b>، واضغط أيقونة التثبيت <b>⊕</b> في آخر شريط العنوان.';
     show(HEAD + '<div class="steps">' + st + '</div><button class="btn" id="ok1">حسنًا</button>');
