@@ -171,7 +171,7 @@ var SANA = (location.pathname.split('/')[1] || '').toLowerCase() === 'sana';   /
   var sx = null, sxDone = false, sxLoaded = false, rl = false;   // rl: إعادة تحميل النظام بعد تحديث (APP_VER 211)
   if (SANA && navigator.onLine) {   // 💧 الحركة بتشتغل والنظام بيحمّل ورا (وقت الانتظار نفسه) • بعدها الشعار ثابت وقطرة التحميل لحد ما يفتح • اللمس يتخطّى الحركة
     sp.style.display = 'none';
-    var seen = false; try { seen = sessionStorage.getItem('sfxSplash') === '1'; sessionStorage.setItem('sfxSplash', '1'); } catch (e) {}
+    var seen = false; try { var dy = new Date().toDateString(); seen = sessionStorage.getItem('sfxSplash') === '1' || localStorage.getItem('sfxDay') === dy; sessionStorage.setItem('sfxSplash', '1'); localStorage.setItem('sfxDay', dy); } catch (e) {}   // ⚡ APP_VER 215: الحركة الكاملة (حوالي ثانيتين ونص) أول فتحة في اليوم فقط، وبعدها الشعار ثابت ويُفتح النظام فور تحميله
     var br = {}; try { br = JSON.parse(localStorage.getItem('sfxBrand') || '{}') || {}; } catch (e) {}   // الاسمين من إعدادات النظام (بيبعتهم في كل فتحة) ⇐ لو الاسم اتغير في الإعدادات يتغير هنا من الفتحة اللي بعدها
     sx = SFX.splash({ wait: true, still: seen, t1: String(br.ar || '').slice(0, 80), t2: String(br.en || '').slice(0, 80), onDone: function () { sxDone = true; if (sxLoaded) sx.close(); } });
   }
@@ -181,7 +181,7 @@ var SANA = (location.pathname.split('/')[1] || '').toLowerCase() === 'sana';   /
     sp.style.opacity = 0; setTimeout(function () { sp.style.display = 'none'; }, 300);
   }
   if (!navigator.onLine) { off.style.display = 'flex'; sp.style.display = 'none'; }
-  else { f.addEventListener('load', function () { setTimeout(hide, 600); }); setTimeout(hide, 12000); f.src = APP_URL; }
+  else { f.addEventListener('load', function () { setTimeout(hide, 250); }); setTimeout(hide, 12000); f.src = APP_URL; }   // ⚡ APP_VER 215: 250 بدل 600 مللي ثانية بعد التحميل
   window.addEventListener('online', function () { if (off.style.display === 'flex') location.reload(); });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
 
@@ -320,7 +320,7 @@ var SANA = (location.pathname.split('/')[1] || '').toLowerCase() === 'sana';   /
   function canShareFiles() { try { return !!(navigator.share && navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.pdf', { type: 'application/pdf' })] })); } catch (e) { return false; } }
   function perm() { return window.Notification ? Notification.permission : 'unsupported'; }
   function canContacts() { return !!(navigator.contacts && navigator.contacts.select); }
-  function info() { return { sana: 'shell', perm: perm(), share: canShareFiles(), contacts: canContacts(), reload: true, bio: BIO.ok, bioOn: BIO.list().length > 0, bioIds: BIO.list().map(function (x) { return x.cid; }) }; }
+  function info() { var pc = pushCfg(); return { sana: 'shell', perm: perm(), share: canShareFiles(), contacts: canContacts(), reload: true, bio: BIO.ok, bioOn: BIO.list().length > 0, bioIds: BIO.list().map(function (x) { return x.cid; }), push: pushSt(), pushId: pc && pc.id ? pc.id : '' }; }
 
   /* 🔐 APP_VER 214 (غلاف v12): الدخول بالبصمة أو الوجه — اختياري لكل مستخدم.
      المتصفح لا يسمح بالبصمة داخل إطار جوجل، فالغلاف (هذه الصفحة) هو الذي يطلبها من الجوال (WebAuthn) ويرجّع للنظام «توقيعًا» يتحقق منه السيرفر بنفسه.
@@ -382,12 +382,89 @@ var SANA = (location.pathname.split('/')[1] || '').toLowerCase() === 'sana';   /
       BIO.put(m.all ? [] : BIO.list().filter(function (x) { return x.cid !== m.cid; })); done({ ok: true });
     }
   }
+  /* 🔔 APP_VER 219 (غلاف v14): إشعارات الجوال حتى والتطبيق مغلق — مثل واتساب (Web Push).
+     النظام (داخل الإطار) يطلب التفعيل ⇐ الغلاف يطلب إذن الإشعارات ويشترك في خدمة الإشعارات بمفتاح النظام العام ⇐ النظام يحفظ الاشتراك ويرجّع رقم الجهاز
+     ⇐ الغلاف يحفظ الرقم ورابط النظام في PC لعامل الخدمة (sw.js) الذي يسأل النظام عن نص كل إشعار.
+     الآيفون: من التطبيق المثبّت على الشاشة الرئيسية فقط (iOS 16.4 فأحدث). push.sub • push.cfg • push.off • push.clear */
+  var PUSH = { key: 'mnziPush|' + REPO, PC: 'mnzi-push' };
+  var PTX = {
+    ar: { t: 'تفعيل إشعارات الجوال', d: 'تصلك الرسائل والطلبات والتنبيهات على شاشة الجوال حتى والتطبيق مغلق، مثل واتساب.', b: 'تفعيل', cx: 'ليس الآن' },
+    en: { t: 'Turn on phone notifications', d: 'Get messages, requests and alerts on your phone screen even when the app is closed, like WhatsApp.', b: 'Turn on', cx: 'Not now' },
+    ur: { t: 'فون اطلاعات آن کریں', d: 'پیغامات، درخواستیں اور الرٹس فون کی اسکرین پر آئیں گے چاہے ایپ بند ہو، واٹس ایپ کی طرح۔', b: 'آن کریں', cx: 'ابھی نہیں' }
+  };
+  function pushCfg() { try { var c = JSON.parse(localStorage.getItem(PUSH.key) || 'null'); return c && c.id ? c : null; } catch (e) { return null; } }
+  function pushCfgSet(c) {
+    try { if (c) localStorage.setItem(PUSH.key, JSON.stringify(c)); else localStorage.removeItem(PUSH.key); } catch (e) {}
+    if (!window.caches) return Promise.resolve();
+    return caches.open(PUSH.PC).then(function (ca) { return c ? ca.put('push-cfg', new Response(JSON.stringify(c), { headers: { 'Content-Type': 'application/json' } })) : ca.delete('push-cfg'); }).catch(function () {});
+  }
+  function pushSt() {   // ok • denied (رُفض الإذن من إعدادات الجوال) • install (آيفون: ثبّت التطبيق أولًا) • no (الجوال أو المتصفح لا يدعم)
+    var ok = 'serviceWorker' in navigator && 'PushManager' in window && !!window.Notification && window.isSecureContext;
+    if (ios && !standalone) return 'install';
+    if (!ok) return 'no';
+    return Notification.permission === 'denied' ? 'denied' : 'ok';
+  }
+  function swReady() { return Promise.race([navigator.serviceWorker.ready, new Promise(function (r, j) { setTimeout(function () { j(new Error('sw')); }, 15000); })]); }
+  function pushTap(lang, run, cancel) {   // إذن الإشعارات يحتاج ضغطة على هذه الصفحة نفسها (خصوصًا الآيفون)
+    var t = PTX[lang] || PTX[LNG] || PTX.ar, dir = (lang || LNG) === 'en' ? 'ltr' : 'rtl';
+    if (navigator.userActivation && navigator.userActivation.isActive) return run();
+    show('<div dir="' + dir + '"><div class="ic">🔔</div><h3>' + t.t + '</h3><div>' + t.d + '</div><button class="btn" id="puGo">' + t.b + '</button><button class="lnk" id="puNo">' + t.cx + '</button></div>');
+    $id('puGo').onclick = function () { closeOv(); run(); };
+    $id('puNo').onclick = function () { closeOv(); cancel(); };
+  }
+  function pushSub(m, reply) {
+    var done = function (o) { o.sana = 'push'; o.id = m.id; reply(o); }, st = pushSt();
+    if (st !== 'ok') return done({ ok: false, err: st });
+    pushTap(m.lang, function () {
+      Promise.resolve(Notification.requestPermission()).then(function (p) {
+        if (sysWin) try { sysWin.postMessage(info(), '*'); } catch (x) {}
+        if (p !== 'granted') return done({ ok: false, err: 'denied' });
+        return swReady().then(function (reg) {
+          return reg.pushManager.getSubscription().then(function (s) {
+            var k = s && s.options && s.options.applicationServerKey; if (s && k && b64e(k) !== m.key) return s.unsubscribe().then(function () { return null; });
+            return s;
+          }).then(function (s) { return s || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64d(m.key) }); })
+            .then(function (s) { done({ ok: true, ep: s.endpoint, app: location.origin + location.pathname.replace(/[^\/]*$/, '') }); });
+        });
+      }).catch(function (x) { done({ ok: false, err: (x && x.name) || 'error' }); });
+    }, function () { done({ ok: false, err: 'cancel' }); });
+  }
+  function pushOff() {
+    var un = 'serviceWorker' in navigator ? swReady().then(function (reg) { return reg.pushManager.getSubscription(); }).then(function (s) { return s && s.unsubscribe(); }).catch(function () {}) : Promise.resolve();
+    return un.then(function () { return pushCfgSet(null); });
+  }
+  function pushOn() { var c = pushCfg(); return !!(c && window.Notification && Notification.permission === 'granted'); }
+  /* عند كل فتح: إعادة كتابة الإعداد لعامل الخدمة، ولو الجوال ألغى الاشتراك بنفسه نشترك من جديد بالمفتاح نفسه ونبلغ النظام بالعنوان الجديد */
+  (function () {
+    var c = pushCfg(); if (!c) return; pushCfgSet(c);
+    if (!pushOn() || pushSt() !== 'ok') return;
+    swReady().then(function (reg) {
+      return reg.pushManager.getSubscription().then(function (s) {
+        if (s || !c.key) return;
+        return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64d(c.key) }).then(function (n) {
+          return fetch(c.u + (c.u.indexOf('?') < 0 ? '?' : '&') + 'push=' + encodeURIComponent(c.id) + '&ep=' + encodeURIComponent(n.endpoint), { credentials: 'omit', cache: 'no-store' });
+        });
+      });
+    }).catch(function () {});
+  })();
+  /* الضغط على إشعار ⇐ فتح الصفحة المعنية في النظام (من رابط ?go= عند فتح التطبيق، أو رسالة من عامل الخدمة والتطبيق مفتوح) */
+  var goQ = null;
+  (function () { try { var q = new URLSearchParams(location.search); if (q.get('go')) { goQ = { sana: 'go', go: q.get('go'), fn: q.get('fn') || '', room: q.get('room') || '' }; history.replaceState(null, '', location.pathname); } } catch (e) {} })();
+  function goSend() { if (goQ && sysWin) { try { sysWin.postMessage(goQ, '*'); } catch (e) {} goQ = null; } }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) {
+    var m = e.data || {}; if (m.sana !== 'go') return;
+    goQ = { sana: 'go', go: String(m.go || '').slice(0, 40), fn: String(m.fn || '').slice(0, 60), room: String(m.room || '').slice(0, 200) }; goSend();
+  });
   var baseTitle = APP_NAME, sysWin = null;   // sysWin: إطار النظام، عشان نبلّغه لما إذن الإشعارات يتغير
   window.addEventListener('message', function (e) {
     var m = e.data || {}, src = e.source; if (!m.sana || !src || !okOrigin(e.origin)) return;
     sysWin = src;
     var reply = function (o) { try { src.postMessage(o, '*'); } catch (x) {} };
-    if (m.sana === 'hello') bioReady.then(function () { reply(info()); });   // 🔐 بعد معرفة هل الجوال يدعم البصمة
+    if (m.sana === 'hello') bioReady.then(function () { reply(info()); goSend(); });
+    else if (m.sana === 'push.sub') pushSub(m, reply);
+    else if (m.sana === 'push.cfg') { if (/^[A-Za-z0-9_-]{20,64}$/.test(String(m.pid || '')) && /^[A-Za-z0-9_-]{40,140}$/.test(String(m.key || ''))) pushCfgSet({ u: APP_URL, id: m.pid, key: m.key, lg: m.lang === 'en' || m.lang === 'ur' ? m.lang : 'ar' }).then(function () { reply(info()); }); }
+    else if (m.sana === 'push.off') pushOff().then(function () { reply(info()); });
+    else if (m.sana === 'push.clear') pushCfgSet(null).then(function () { reply(info()); });   // 🔐 بعد معرفة هل الجوال يدعم البصمة
     else if (/^bio\./.test(m.sana)) bioMsg(m, function (o) { reply(o); if (/^bio\.(save|forget)$/.test(m.sana)) reply(info()); });
     else if (m.sana === 'brand') { try { localStorage.setItem('sfxBrand', JSON.stringify({ ar: String(m.ar || '').slice(0, 80), en: String(m.en || '').slice(0, 80) })); } catch (x) {} }   // 💧 اسم الشركة لشاشة الفتح
     else if (m.sana === 'reload') {   // 🔄 APP_VER 211: نسخة جديدة من النظام — النظام نفسه يختار لحظة آمنة ويطلبها، فيُعاد تحميله بهدوء خلف شاشة التحميل
@@ -405,7 +482,7 @@ var SANA = (location.pathname.split('/')[1] || '').toLowerCase() === 'sana';   /
     } else if (m.sana === 'badge') {
       try { if (navigator.setAppBadge) { if (m.n) navigator.setAppBadge(m.n); else navigator.clearAppBadge(); } } catch (x) {}
       document.title = (m.n ? '(' + m.n + ') ' : '') + baseTitle;
-      if (m.notify && document.hidden && perm() === 'granted') {
+      if (m.notify && document.hidden && perm() === 'granted' && !pushOn()) {   // 🔔 219: إشعارات الجوال مفعّلة ⇐ تصل من السيرفر (بدون تكرار)
         var o = { body: String(m.body || ''), icon: 'icon-192.png', badge: 'icon-192.png', tag: 'mnzi', renotify: true, dir: 'rtl', lang: 'ar' }, t = String(m.title || APP_NAME);
         if (navigator.serviceWorker && navigator.serviceWorker.ready) navigator.serviceWorker.ready.then(function (r) { r.showNotification(t, o); }).catch(function () { try { new Notification(t, o); } catch (x) {} });
         else { try { new Notification(t, o); } catch (x) {} }
