@@ -464,7 +464,11 @@ var SANA = (location.pathname.split('/')[1] || '').toLowerCase() === 'sana';   /
     else if (m.sana === 'push.sub') pushSub(m, reply);
     else if (m.sana === 'push.cfg') { if (/^[A-Za-z0-9_-]{20,64}$/.test(String(m.pid || '')) && /^[A-Za-z0-9_-]{40,140}$/.test(String(m.key || ''))) pushCfgSet({ u: APP_URL, id: m.pid, key: m.key, lg: m.lang === 'en' || m.lang === 'ur' ? m.lang : 'ar' }).then(function () { reply(info()); }); }
     else if (m.sana === 'push.off') pushOff().then(function () { reply(info()); });
-    else if (m.sana === 'push.clear') pushCfgSet(null).then(function () { reply(info()); });   // 🔐 بعد معرفة هل الجوال يدعم البصمة
+    else if (m.sana === 'push.clear') pushCfgSet(null).then(function () { reply(info()); });
+    else if (m.sana === 'push.seen' && Array.isArray(m.tags) && 'serviceWorker' in navigator) {   // 👁️ 227: دخل القسم ⇐ إشعاراته على شاشة الجوال تتقفل
+      var tg = m.tags.map(String).filter(function (t) { return /^(nt|ch)-/.test(t) && t.length < 260; }).slice(0, 30);
+      swReady().then(function (r) { return Promise.all(tg.map(function (t) { return r.getNotifications({ tag: t }).then(function (N) { N.forEach(function (n) { n.close(); }); }); })); }).catch(function () {});
+    }   // 🔐 بعد معرفة هل الجوال يدعم البصمة
     else if (/^bio\./.test(m.sana)) bioMsg(m, function (o) { reply(o); if (/^bio\.(save|forget)$/.test(m.sana)) reply(info()); });
     else if (m.sana === 'brand') { try { localStorage.setItem('sfxBrand', JSON.stringify({ ar: String(m.ar || '').slice(0, 80), en: String(m.en || '').slice(0, 80) })); } catch (x) {} }   // 💧 اسم الشركة لشاشة الفتح
     else if (m.sana === 'reload') {   // 🔄 APP_VER 211: نسخة جديدة من النظام — النظام نفسه يختار لحظة آمنة ويطلبها، فيُعاد تحميله بهدوء خلف شاشة التحميل
